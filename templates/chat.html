@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Team Chat — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.chat-layout { display:grid; grid-template-columns:1fr 220px; gap:20px; height:calc(100vh - 120px); }
+.chat-main { display:flex; flex-direction:column; min-height:0; }
+.chat-box {
+  flex:1; overflow-y:auto; background:var(--surface); border:1px solid var(--border);
+  border-radius:6px 6px 0 0; padding:20px; display:flex; flex-direction:column; gap:4px;
+}
+.chat-input-row {
+  background:var(--surface2); border:1px solid var(--border); border-top:none;
+  border-radius:0 0 6px 6px; padding:12px 16px;
+  display:flex; gap:10px; align-items:flex-end;
+}
+.chat-input-row textarea {
+  flex:1; background:var(--bg); border:1px solid var(--border); color:var(--text);
+  font-family:'Fira Code',monospace; font-size:0.82rem; padding:10px 14px;
+  border-radius:6px; outline:none; resize:none; max-height:120px; min-height:42px;
+  transition:border-color 0.2s; line-height:1.5;
+}
+.chat-input-row textarea:focus { border-color:var(--accent); }
+.send-btn {
+  background:var(--accent); color:#000; border:none; cursor:pointer;
+  font-family:'Fira Code',monospace; font-size:0.75rem; letter-spacing:0.06em;
+  padding:10px 18px; border-radius:6px; transition:all 0.2s; white-space:nowrap;
+  align-self:flex-end;
+}
+.send-btn:hover { background:#00f5c3; box-shadow:0 0 16px rgba(0,212,170,0.3); }
+
+/* Messages */
+.msg { display:flex; gap:10px; padding:6px 4px; border-radius:6px; transition:background 0.15s; }
+.msg:hover { background:rgba(255,255,255,0.02); }
+.msg.mine { flex-direction:row-reverse; }
+.msg-body { max-width:70%; }
+.msg.mine .msg-body { align-items:flex-end; display:flex; flex-direction:column; }
+.msg-header { display:flex; align-items:baseline; gap:8px; margin-bottom:3px; }
+.msg.mine .msg-header { flex-direction:row-reverse; }
+.msg-author { font-size:0.72rem; color:var(--text); font-weight:500; }
+.msg-time { font-size:0.62rem; color:var(--muted); }
+.msg-bubble {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:0 8px 8px 8px; padding:8px 14px;
+  font-size:0.82rem; line-height:1.6; color:var(--text);
+  word-break:break-word; white-space:pre-wrap;
+}
+.msg.mine .msg-bubble {
+  background:rgba(0,212,170,0.1); border-color:rgba(0,212,170,0.25);
+  border-radius:8px 0 8px 8px; color:var(--text);
+}
+.day-divider {
+  text-align:center; font-size:0.65rem; color:var(--muted);
+  letter-spacing:0.1em; text-transform:uppercase; padding:12px 0 6px;
+  display:flex; align-items:center; gap:10px;
+}
+.day-divider::before, .day-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* Sidebar */
+.sidebar-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:16px; }
+.sidebar-card h3 { font-family:'Playfair Display',serif; font-size:0.85rem; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+.online-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 6px var(--accent); flex-shrink:0; }
+.member-item { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--border); }
+.member-item:last-child { border-bottom:none; }
+.member-item span { font-size:0.78rem; color:var(--muted); }
+.chat-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--muted); gap:10px; }
+.chat-empty span { font-size:2rem; }
+.chat-empty p { font-size:0.8rem; }
+@media(max-width:768px) { .chat-layout { grid-template-columns:1fr; height:auto; } .sidebar-card { display:none; } .chat-main { height:calc(100vh - 160px); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page" style="padding-bottom:0">
+  {% if rooms %}
+  <div class="context-bar">
+    <span style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Channel:</span>
+    <a href="{{ url_for('chat') }}" class="context-chip {% if not current_room %}active{% endif %}">🌐 Global</a>
+    {% for r in rooms %}
+    <a href="{{ url_for('chat', room=r['id']) }}" class="context-chip {% if current_room==r['id'] %}active{% endif %}">🏠 {{ r['name'] }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="page-header" style="margin-bottom:16px">
+    <h1>Team Chat</h1>
+    <p>Real-time group chat with your crew</p>
+  </div>
+
+  <div class="chat-layout">
+    <div class="chat-main">
+      <div class="chat-box" id="chatBox">
+        {% if not messages %}
+        <div class="chat-empty">
+          <span>💬</span>
+          <p>No messages yet. Say hi to your team!</p>
+        </div>
+        {% else %}
+          {% set ns = namespace(last_date='') %}
+          {% for m in messages %}
+            {% set msg_date = m['created_at'][:10] %}
+            {% if msg_date != ns.last_date %}
+              <div class="day-divider">{{ msg_date }}</div>
+              {% set ns.last_date = msg_date %}
+            {% endif %}
+            <div class="msg {% if m['user_id'] == user['id'] %}mine{% endif %}" data-id="{{ m['id'] }}">
+              <div class="avatar" style="background:{{ m['avatar_color'] }};width:28px;height:28px;font-size:0.68rem;flex-shrink:0;align-self:flex-start;margin-top:2px">{{ m['username'][0].upper() }}</div>
+              <div class="msg-body">
+                <div class="msg-header">
+                  <span class="msg-author">{{ m['username'] }}</span>
+                  <span class="msg-time">{{ m['created_at'][11:16] }}</span>
+                </div>
+                <div class="msg-bubble">{{ m['content'] }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+
+      <form class="chat-input-row" method="POST" action="{{ url_for('chat_send') }}" id="chatForm">
+        <input type="hidden" name="room_id" value="{{ current_room or '' }}">
+        <textarea name="content" id="msgInput" placeholder="Message the team... (Enter to send, Shift+Enter for newline)" rows="1"></textarea>
+        <button class="send-btn" type="submit">Send →</button>
+      </form>
+    </div>
+
+    <!-- Sidebar -->
+    <div>
+      <div class="sidebar-card">
+        <h3><span class="online-dot"></span> Team Members</h3>
+        {% for m in members %}
+        <div class="member-item">
+          <div class="avatar" style="background:{{ m['avatar_color'] }};width:28px;height:28px;font-size:0.68rem">{{ m['username'][0].upper() }}</div>
+          <span>{{ m['username'] }}{% if m['id'] == user['id'] %} <span style="color:var(--accent);font-size:0.65rem">(you)</span>{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chatBox = document.getElementById('chatBox');
+const msgInput = document.getElementById('msgInput');
+const currentUserId = {{ user['id'] }};
+
+// Scroll to bottom
+function scrollToBottom(smooth=false) {
+  chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+}
+scrollToBottom();
+
+// Auto-resize textarea
+msgInput.addEventListener('input', () => {
+  msgInput.style.height = 'auto';
+  msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + 'px';
+});
+
+// Enter to send
+msgInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (msgInput.value.trim()) document.getElementById('chatForm').submit();
+  }
+});
+
+// Poll for new messages
+let lastId = 0;
+const msgs = chatBox.querySelectorAll('.msg[data-id]');
+if (msgs.length) lastId = Math.max(...[...msgs].map(m => parseInt(m.dataset.id)));
+
+function renderMessage(m) {
+  const isMine = m.user_id === currentUserId;
+  const div = document.createElement('div');
+  div.className = `msg ${isMine ? 'mine' : ''}`;
+  div.dataset.id = m.id;
+  div.innerHTML = `
+    <div class="avatar" style="background:${m.avatar_color};width:28px;height:28px;font-size:0.68rem;flex-shrink:0;align-self:flex-start;margin-top:2px">${m.username[0].toUpperCase()}</div>
+    <div class="msg-body">
+      <div class="msg-header">
+        <span class="msg-author">${m.username}</span>
+        <span class="msg-time">${m.created_at.slice(11,16)}</span>
+      </div>
+      <div class="msg-bubble">${m.content.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+    </div>`;
+  return div;
+}
+
+async function pollMessages() {
+  try {
+    const currentRoom = {{ current_room or 'null' }};
+  const res = await fetch(`/chat/poll?after=${lastId}${currentRoom ? '&room='+currentRoom : ''}`);
+    const data = await res.json();
+    if (data.length) {
+      // Remove empty state
+      const empty = chatBox.querySelector('.chat-empty');
+      if (empty) empty.remove();
+      const wasAtBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 60;
+      data.forEach(m => {
+        chatBox.appendChild(renderMessage(m));
+        lastId = Math.max(lastId, m.id);
+      });
+      if (wasAtBottom) scrollToBottom(true);
+    }
+  } catch(e) {}
+  setTimeout(pollMessages, 3000);
+}
+pollMessages();
+</script>
+{% endblock %}

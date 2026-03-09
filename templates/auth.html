@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% if mode=='login' %}Sign In{% else %}Create Account{% endif %} — DevTrack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#13110f; --surface:#201d1a; --surface2:#2a2622;
+  --border:#37322d; --border2:#4a4440;
+  --accent:#e8956d; --text:#f0ebe4; --text2:#c4bdb5; --muted:#7d7570;
+  --red:#e07070; --green:#7eb8a4;
+  --shadow:0 8px 40px rgba(0,0,0,0.5);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body {
+  background:var(--bg); color:var(--text);
+  font-family:'Outfit',sans-serif; min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  padding:24px;
+}
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse at 15% 20%, rgba(232,149,109,0.08) 0%,transparent 55%),
+    radial-gradient(ellipse at 85% 80%, rgba(126,184,164,0.06) 0%,transparent 50%);
+}
+.wrap { position:relative; z-index:1; width:min(420px,100%); }
+.brand { text-align:center; margin-bottom:32px; }
+.brand a {
+  font-family:'Playfair Display',serif;
+  font-size:1.8rem; font-weight:700; color:var(--accent);
+  text-decoration:none; letter-spacing:-0.02em;
+}
+.brand a em { font-style:normal; color:var(--text2); }
+.brand p { font-size:0.83rem; color:var(--muted); margin-top:6px; }
+.card {
+  background:var(--surface); border:1px solid var(--border2);
+  border-radius:12px; padding:36px;
+  box-shadow:var(--shadow); position:relative;
+}
+h2 {
+  font-family:'Playfair Display',serif;
+  font-size:1.3rem; font-weight:700; margin-bottom:24px;
+}
+.form-group { margin-bottom:16px; }
+.form-label {
+  display:block; font-size:0.7rem; font-weight:600;
+  letter-spacing:0.07em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:6px;
+}
+.form-input {
+  width:100%; background:var(--bg); border:1px solid var(--border2);
+  color:var(--text); font-family:'Outfit',sans-serif; font-size:0.9rem;
+  padding:10px 14px; border-radius:6px; outline:none;
+  transition:border-color 0.2s,box-shadow 0.2s;
+}
+.form-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,149,109,0.12); }
+.form-hint { font-size:0.74rem; color:var(--muted); margin-top:4px; line-height:1.5; }
+.btn-submit {
+  width:100%; background:var(--accent); color:#fff;
+  border:none; cursor:pointer; font-family:'Outfit',sans-serif;
+  font-size:0.88rem; font-weight:600; padding:12px;
+  border-radius:6px; transition:all 0.2s; margin-top:4px;
+  letter-spacing:0.02em;
+}
+.btn-submit:hover { filter:brightness(1.1); box-shadow:0 4px 20px rgba(232,149,109,0.35); transform:translateY(-1px); }
+.divider { border:none; border-top:1px solid var(--border); margin:22px 0; }
+.switch { text-align:center; font-size:0.82rem; color:var(--muted); }
+.switch a { color:var(--accent); text-decoration:none; font-weight:500; }
+.switch a:hover { text-decoration:underline; }
+.flash { padding:10px 14px; border-radius:6px; font-size:0.8rem; margin-bottom:16px; }
+.flash-error { background:rgba(224,112,112,0.1); border:1px solid rgba(224,112,112,0.3); color:var(--red); }
+.flash-success { background:rgba(126,184,164,0.1); border:1px solid rgba(126,184,164,0.3); color:var(--green); }
+.invite-banner {
+  background:rgba(126,184,164,0.1); border:1px solid rgba(126,184,164,0.25);
+  border-radius:6px; padding:10px 14px; font-size:0.8rem; color:var(--green);
+  margin-bottom:18px; display:flex; align-items:center; gap:8px;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <a href="/">dev<em>Track</em></a>
+    <p>Team goals & code tracker for CS students</p>
+  </div>
+  <div class="card">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+      <div class="flash flash-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if mode == 'login' %}
+    <h2>Welcome back</h2>
+    <form method="POST" action="{{ url_for('login') }}">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-input" type="text" name="username" placeholder="your_username" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" name="password" placeholder="••••••••" required>
+      </div>
+      <button class="btn-submit" type="submit">Sign In →</button>
+    </form>
+    <hr class="divider">
+    <div class="switch" style="margin-bottom:10px">New here? <a href="{{ url_for('register') }}">Create an account</a></div>
+    <div class="switch"><a href="{{ url_for('forgot_password') }}" style="color:var(--muted);font-size:0.78rem">Forgot your password?</a></div>
+
+    {% else %}
+    {% if invite_code %}
+    <div class="invite-banner">🎉 You have an invite — you'll join the team automatically!</div>
+    {% endif %}
+    <h2>Create account</h2>
+    <form method="POST" action="{{ url_for('register') }}">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-input" type="text" name="username" placeholder="choose_a_username" required autofocus>
+        <div class="form-hint">Used to log in · visible to teammates</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" name="password" placeholder="choose a password" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Room Invite Code <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input class="form-input" type="text" name="invite_code" value="{{ invite_code }}" placeholder="e.g. ABC12345" style="text-transform:uppercase;letter-spacing:0.1em">
+        <div class="form-hint">Have a room invite? Paste it here to join on signup</div>
+      </div>
+      <button class="btn-submit" type="submit">Create Account →</button>
+    </form>
+    <hr class="divider">
+    <div class="switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></div>
+    {% endif %}
+  </div>
+</div>
+</body>
+</html>

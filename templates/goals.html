@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Goals — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.goals-layout { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+.goal-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:12px; transition:border-color 0.2s; }
+.goal-card:hover { border-color:rgba(0,212,170,0.25); }
+.goal-card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+.goal-card-title { font-family:'Playfair Display',serif; font-weight:700; font-size:0.95rem; flex:1; margin-right:12px; }
+.goal-card-desc { font-size:0.75rem; color:var(--muted); margin-bottom:12px; line-height:1.6; }
+.goal-card-meta { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.goal-progress-row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+.goal-pct-label { font-size:0.78rem; color:var(--accent); min-width:36px; text-align:right; }
+.goal-actions { display:flex; gap:8px; align-items:center; }
+.progress-input { -webkit-appearance:none; width:100%; height:4px; background:var(--border); border-radius:2px; outline:none; cursor:pointer; }
+.progress-input::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--accent); cursor:pointer; }
+.section-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.section-head h2 { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; }
+.goal-date { font-size:0.68rem; color:var(--muted); }
+@media(max-width:900px){ .goals-layout { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+      <h1>Goals</h1>
+      <p>Track your career milestones and see your team's progress</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('add-goal-modal')">+ Add Goal</button>
+  </div>
+
+
+  {% if rooms %}
+  <div class="context-bar">
+    <span style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Scope:</span>
+    <a href="{{ url_for('goals') }}" class="context-chip {% if not current_room %}active{% endif %}">🌐 Global</a>
+    {% for r in rooms %}
+    <a href="{{ url_for('goals', room=r['id']) }}" class="context-chip {% if current_room==r['id'] %}active{% endif %}">🏠 {{ r['name'] }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="goals-layout">
+    <!-- My Goals -->
+    <div>
+      <div class="section-head"><h2>🎯 My Goals</h2><span style="font-size:0.72rem;color:var(--muted)">{{ my_goals|length }} goals</span></div>
+      {% if my_goals %}
+        {% for g in my_goals %}
+        <div class="goal-card">
+          <div class="goal-card-header">
+            <div class="goal-card-title">{{ g['title'] }}</div>
+            <span class="badge {% if g['status']=='completed' %}badge-accent{% elif g['status']=='in_progress' %}badge-purple{% else %}badge-orange{% endif %}">
+              {{ g['status'].replace('_',' ') }}
+            </span>
+          </div>
+          {% if g['description'] %}<div class="goal-card-desc">{{ g['description'] }}</div>{% endif %}
+          <div class="goal-card-meta">
+            <span class="badge badge-blue">{{ g['category'] }}</span>
+            {% if g['target_date'] %}<span class="goal-date">📅 {{ g['target_date'] }}</span>{% endif %}
+          </div>
+          <div class="goal-progress-row">
+            <form method="POST" action="{{ url_for('update_goal', gid=g['id']) }}" id="form-{{ g['id'] }}" style="flex:1;display:flex;align-items:center;gap:10px">
+              <div class="progress-track" style="flex:1;height:4px;cursor:pointer" onclick="">
+                <div class="progress-fill" style="width:{{ g['progress'] }}%"></div>
+              </div>
+              <input type="range" name="progress" min="0" max="100" value="{{ g['progress'] }}" class="progress-input"
+                oninput="this.closest('form').querySelector('.pct').textContent=this.value+'%'"
+                style="display:none">
+              <span class="pct goal-pct-label">{{ g['progress'] }}%</span>
+              <input type="hidden" name="status" value="{{ g['status'] }}">
+            </form>
+          </div>
+          <div class="goal-actions">
+            <button class="btn btn-secondary btn-sm" onclick="toggleEdit({{ g['id'] }})">Edit Progress</button>
+            <form method="POST" action="{{ url_for('delete_goal', gid=g['id']) }}" onsubmit="return confirm('Delete this goal?')">
+              <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+            </form>
+          </div>
+          <!-- Edit panel -->
+          <div id="edit-{{ g['id'] }}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+            <form method="POST" action="{{ url_for('update_goal', gid=g['id']) }}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <input type="range" name="progress" min="0" max="100" value="{{ g['progress'] }}" class="progress-input"
+                oninput="document.getElementById('pct-{{ g['id'] }}').textContent=this.value+'%'" style="flex:1;min-width:120px">
+              <span id="pct-{{ g['id'] }}" style="font-size:0.78rem;color:var(--accent);min-width:36px">{{ g['progress'] }}%</span>
+              <select name="status" class="form-select" style="width:auto;padding:6px 10px;font-size:0.75rem">
+                <option value="in_progress" {% if g['status']=='in_progress' %}selected{% endif %}>In Progress</option>
+                <option value="completed" {% if g['status']=='completed' %}selected{% endif %}>Completed</option>
+                <option value="on_hold" {% if g['status']=='on_hold' %}selected{% endif %}>On Hold</option>
+              </select>
+              <button class="btn btn-primary btn-sm" type="submit">Save</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><span class="empty-icon">🎯</span><p>Set your first career goal to get started.</p></div>
+      {% endif %}
+    </div>
+
+    <!-- Team Goals -->
+    <div>
+      <div class="section-head"><h2>👥 Team Goals</h2><span style="font-size:0.72rem;color:var(--muted)">{{ team_goals|length }} goals</span></div>
+      {% if team_goals %}
+        {% for g in team_goals %}
+        <div class="goal-card">
+          <div class="goal-card-header">
+            <div class="goal-card-title">{{ g['title'] }}</div>
+            <span class="badge {% if g['status']=='completed' %}badge-accent{% elif g['status']=='in_progress' %}badge-purple{% else %}badge-orange{% endif %}">
+              {{ g['status'].replace('_',' ') }}
+            </span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <div class="avatar" style="background:{{ g['avatar_color'] }};width:22px;height:22px;font-size:0.6rem;">{{ g['username'][0].upper() }}</div>
+            <a href="{{ url_for('profile', username=g['username']) }}" style="font-size:0.72rem;color:var(--muted);text-decoration:none">{{ g['username'] }}</a>
+          </div>
+          {% if g['description'] %}<div class="goal-card-desc">{{ g['description'] }}</div>{% endif %}
+          <div class="goal-card-meta">
+            <span class="badge badge-blue">{{ g['category'] }}</span>
+            {% if g['target_date'] %}<span class="goal-date">📅 {{ g['target_date'] }}</span>{% endif %}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="progress-track" style="flex:1"><div class="progress-fill" style="width:{{ g['progress'] }}%"></div></div>
+            <span style="font-size:0.78rem;color:var(--accent);min-width:36px;text-align:right">{{ g['progress'] }}%</span>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><span class="empty-icon">👥</span><p>Your teammates haven't set goals yet.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Goal Modal -->
+<div class="modal-overlay" id="add-goal-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('add-goal-modal')">✕</button>
+    <div class="modal-title">New Goal</div>
+    <form method="POST" action="{{ url_for('add_goal') }}">
+      <input type="hidden" name="room_id" value="{{ current_room or '' }}">
+      <div class="form-group">
+        <label class="form-label">Goal Title *</label>
+        <input class="form-input" type="text" name="title" placeholder="e.g. Land a software internship" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" name="description" placeholder="What does success look like?"></textarea>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-select" name="category">
+            <option>Career</option>
+            <option>Learning</option>
+            <option>Project</option>
+            <option>Interview Prep</option>
+            <option>Open Source</option>
+            <option>General</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target Date</label>
+          <input class="form-input" type="date" name="target_date">
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center">Create Goal</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleEdit(id) {
+  const el = document.getElementById('edit-'+id);
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+</script>
+{% endblock %}

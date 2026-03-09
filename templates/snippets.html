@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Snippets — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.snippets-layout { display:grid; grid-template-columns:240px 1fr; gap:24px; }
+.filter-sidebar { position:sticky; top:76px; height:fit-content; }
+.filter-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:16px; }
+.filter-card h3 { font-family:'Playfair Display',serif; font-size:0.85rem; font-weight:700; margin-bottom:14px; }
+.filter-link { display:block; font-size:0.75rem; color:var(--muted); padding:6px 10px; border-radius:4px; text-decoration:none; margin-bottom:2px; transition:all 0.2s; }
+.filter-link:hover, .filter-link.active { color:var(--accent); background:rgba(0,212,170,0.08); }
+.snippets-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.snippets-header h2 { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; }
+.snippet-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:14px; transition:border-color 0.2s; }
+.snippet-card:hover { border-color:rgba(0,212,170,0.25); }
+.s-meta { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.s-title { font-family:'Playfair Display',serif; font-weight:700; font-size:1rem; margin-bottom:6px; }
+.s-title a { color:var(--text); text-decoration:none; }
+.s-title a:hover { color:var(--accent); }
+.s-desc { font-size:0.75rem; color:var(--muted); margin-bottom:10px; line-height:1.6; }
+.code-block {
+  background:var(--bg); border:1px solid var(--border); border-radius:4px;
+  padding:14px 16px; font-size:0.75rem; color:#a5d6ff; overflow-x:auto;
+  max-height:120px; overflow-y:hidden; white-space:pre; position:relative;
+  font-family:'Fira Code',monospace; line-height:1.6;
+}
+.code-block::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; height:40px;
+  background:linear-gradient(transparent,var(--bg));
+}
+.s-footer { display:flex; align-items:center; gap:16px; margin-top:12px; flex-wrap:wrap; }
+.tags { display:flex; gap:6px; flex-wrap:wrap; }
+.tag { font-size:0.65rem; padding:2px 8px; background:rgba(124,106,245,0.08); border:1px solid rgba(124,106,245,0.15); border-radius:3px; color:var(--accent2); }
+.like-btn { background:none; border:none; cursor:pointer; color:var(--muted); font-size:0.75rem; font-family:inherit; transition:color 0.2s; padding:0; display:flex; align-items:center; gap:4px; }
+.like-btn:hover, .like-btn.liked { color:#ff7b72; }
+@media(max-width:900px){ .snippets-layout { grid-template-columns:1fr; } .filter-sidebar { position:static; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+      <h1>Snippets</h1>
+      <p>Share and discover code from your team</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('add-snippet-modal')">+ Add Snippet</button>
+  </div>
+
+
+  {% if rooms %}
+  <div class="context-bar">
+    <span style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Scope:</span>
+    <a href="{{ url_for('snippets') }}" class="context-chip {% if not current_room %}active{% endif %}">🌐 Global</a>
+    {% for r in rooms %}
+    <a href="{{ url_for('snippets', room=r['id']) }}" class="context-chip {% if current_room==r['id'] %}active{% endif %}">🏠 {{ r['name'] }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="snippets-layout">
+    <!-- Filters -->
+    <div class="filter-sidebar">
+      <div class="filter-card">
+        <h3>Language</h3>
+        <a href="{{ url_for('snippets') }}" class="filter-link {% if not lang_filter %}active{% endif %}">All Languages</a>
+        {% for l in languages %}
+        <a href="{{ url_for('snippets', lang=l['language']) }}" class="filter-link {% if lang_filter==l['language'] %}active{% endif %}">{{ l['language'] }}</a>
+        {% endfor %}
+      </div>
+      <div class="filter-card">
+        <h3>Member</h3>
+        <a href="{{ url_for('snippets') }}" class="filter-link {% if not user_filter %}active{% endif %}">Everyone</a>
+        {% for m in members %}
+        <a href="{{ url_for('snippets', user=m['id']) }}" class="filter-link {% if user_filter|string==m['id']|string %}active{% endif %}">{{ m['username'] }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Snippets -->
+    <div>
+      <div class="snippets-header">
+        <h2>{{ snippets|length }} snippet{{ 's' if snippets|length != 1 }}</h2>
+      </div>
+      {% if snippets %}
+        {% for s in snippets %}
+        {% set likes_list = s['likes']|from_json %}
+        <div class="snippet-card" id="snippet-{{ s['id'] }}">
+          <div class="s-meta">
+            <div class="avatar" style="background:{{ s['avatar_color'] }};width:26px;height:26px;font-size:0.65rem;">{{ s['username'][0].upper() }}</div>
+            <a href="{{ url_for('profile', username=s['username']) }}" style="font-size:0.75rem;color:var(--muted);text-decoration:none">{{ s['username'] }}</a>
+            <span class="badge badge-{% if s['language']=='python' %}accent{% elif s['language']=='javascript' or s['language']=='typescript' %}orange{% elif s['language'] in ['c','cpp'] %}red{% else %}purple{% endif %}">{{ s['language'] }}</span>
+            <span style="margin-left:auto;font-size:0.68rem;color:var(--muted)">{{ s['created_at'][:10] }}</span>
+          </div>
+          <div class="s-title"><a href="{{ url_for('view_snippet', sid=s['id']) }}">{{ s['title'] }}</a></div>
+          {% if s['description'] %}<div class="s-desc">{{ s['description'] }}</div>{% endif %}
+          <div class="code-block">{{ s['code'][:400] }}</div>
+          <div class="s-footer">
+            <button class="like-btn {% if user['id'] in likes_list %}liked{% endif %}" onclick="likeSnippet({{ s['id'] }}, this)">
+              ♥ <span class="like-count">{{ likes_list|length }}</span>
+            </button>
+            <a href="{{ url_for('view_snippet', sid=s['id']) }}" style="font-size:0.72rem;color:var(--muted);text-decoration:none">💬 {{ s['comment_count'] }} comment{{ 's' if s['comment_count'] != 1 }}</a>
+            {% set tags = s['tags']|from_json %}
+            {% if tags %}
+            <div class="tags">{% for t in tags %}<span class="tag">{{ t }}</span>{% endfor %}</div>
+            {% endif %}
+            {% if s['user_id'] == user['id'] %}
+            <form method="POST" action="{{ url_for('delete_snippet', sid=s['id']) }}" onsubmit="return confirm('Delete this snippet?')" style="margin-left:auto">
+              <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><span class="empty-icon">💻</span><p>No snippets match your filter. Try a different one or add the first snippet!</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Snippet Modal -->
+<div class="modal-overlay" id="add-snippet-modal">
+  <div class="modal" style="width:min(640px,90vw)">
+    <button class="modal-close" onclick="closeModal('add-snippet-modal')">✕</button>
+    <div class="modal-title">Share a Code Snippet</div>
+    <form method="POST" action="{{ url_for('add_snippet') }}">
+      <div class="form-group">
+        <label class="form-label">Title *</label>
+        <input class="form-input" type="text" name="title" placeholder="e.g. Binary search implementation" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input class="form-input" type="text" name="description" placeholder="What does this do?">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Language *</label>
+          <select class="form-select" name="language">
+            <option value="python">Python</option>
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="c">C</option>
+            <option value="cpp">C++</option>
+            <option value="java">Java</option>
+            <option value="rust">Rust</option>
+            <option value="go">Go</option>
+            <option value="sql">SQL</option>
+            <option value="bash">Bash</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Linked Goal (optional)</label>
+          <select class="form-select" name="goal_id">
+            <option value="">— none —</option>
+            {% for g in my_goals %}
+            <option value="{{ g['id'] }}">{{ g['title'][:40] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Code *</label>
+        <textarea class="form-textarea" name="code" style="min-height:180px;font-size:0.78rem" placeholder="Paste your code here..." required></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tags (comma separated)</label>
+        <input class="form-input" type="text" name="tags" placeholder="algorithms, sorting, dynamic programming">
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center">Post Snippet</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function likeSnippet(sid, btn) {
+  const res = await fetch(`/snippets/${sid}/like`, {method:'POST'});
+  const data = await res.json();
+  btn.querySelector('.like-count').textContent = data.likes;
+  btn.classList.toggle('liked', data.liked);
+}
+</script>
+{% endblock %}

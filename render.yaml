@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: devtrack
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true          # Render auto-generates a secure random value
+      - key: DATABASE_URL
+        fromDatabase:
+          name: devtrack-db
+          property: connectionString
+      - key: CLOUDINARY_URL
+        sync: false                  # You'll paste this manually in the Render dashboard
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false                  # Paste in dashboard
+      - key: MAIL_PASSWORD
+        sync: false                  # Paste in dashboard
+      - key: MAIL_FROM
+        sync: false                  # Paste in dashboard
+      - key: APP_NAME
+        value: DevTrack
+
+databases:
+  - name: devtrack-db
+    databaseName: devtrack
+    plan: free

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:32px; }
+.stat-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px 24px; }
+.stat-card .num { font-family:'Playfair Display',serif; font-size:2rem; font-weight:800; color:var(--accent); line-height:1; }
+.stat-card .lbl { font-size:0.7rem; color:var(--muted); margin-top:4px; letter-spacing:0.06em; text-transform:uppercase; }
+.main-grid { display:grid; grid-template-columns:1fr 340px; gap:24px; }
+.feed-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.feed-header h2 { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; }
+.snippet-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:6px;
+  padding:18px 20px; margin-bottom:12px; transition:border-color 0.2s;
+}
+.snippet-card:hover { border-color:rgba(0,212,170,0.3); }
+.snippet-meta { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.snippet-title { font-family:'Playfair Display',serif; font-weight:700; font-size:0.95rem; margin-bottom:6px; }
+.snippet-title a { color:var(--text); text-decoration:none; }
+.snippet-title a:hover { color:var(--accent); }
+.snippet-preview {
+  background:var(--bg); border:1px solid var(--border); border-radius:4px;
+  padding:12px 14px; font-size:0.72rem; color:var(--muted);
+  max-height:80px; overflow:hidden; white-space:pre; position:relative;
+}
+.snippet-preview::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; height:30px;
+  background:linear-gradient(transparent, var(--bg));
+}
+.snippet-footer { display:flex; align-items:center; gap:16px; margin-top:12px; font-size:0.7rem; color:var(--muted); }
+/* Members sidebar */
+.members-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:16px; }
+.members-card h3 { font-family:'Playfair Display',serif; font-size:0.9rem; font-weight:700; margin-bottom:16px; }
+.member-row { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--border); }
+.member-row:last-child { border-bottom:none; }
+.member-info { flex:1; }
+.member-name { font-size:0.82rem; color:var(--text); }
+.member-name a { color:inherit; text-decoration:none; }
+.member-name a:hover { color:var(--accent); }
+.member-bio { font-size:0.7rem; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:180px; }
+/* Goals summary */
+.goal-row { padding:10px 0; border-bottom:1px solid var(--border); }
+.goal-row:last-child { border-bottom:none; }
+.goal-row-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.goal-name { font-size:0.8rem; }
+.goal-pct { font-size:0.7rem; color:var(--accent); }
+@media(max-width:900px) { .stats-row { grid-template-columns:1fr 1fr; } .main-grid { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>Dashboard</h1>
+    <p>Hey <span style="color:var(--accent)">{{ user['username'] }}</span> — here's what's happening with your crew</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="num">{{ members|length }}</div>
+      <div class="lbl">Team Members</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ total_snippets }}</div>
+      <div class="lbl">Code Snippets</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ completed_goals }}</div>
+      <div class="lbl">Goals Completed</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ my_snippet_count }}</div>
+      <div class="lbl">Your Snippets</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- Feed -->
+    <div>
+      <div class="feed-header">
+        <h2>Recent Snippets</h2>
+        <a href="{{ url_for('snippets') }}" class="btn btn-secondary btn-sm">View All</a>
+      </div>
+      {% if snippets %}
+        {% for s in snippets %}
+        <div class="snippet-card">
+          <div class="snippet-meta">
+            <div class="avatar" style="background:{{ s['avatar_color'] }};width:26px;height:26px;font-size:0.65rem;">{{ s['username'][0].upper() }}</div>
+            <span style="font-size:0.75rem;color:var(--muted)">{{ s['username'] }}</span>
+            <span class="badge badge-{% if s['language']=='python' %}accent{% elif s['language']=='javascript' %}orange{% elif s['language']=='c' or s['language']=='cpp' %}red{% else %}purple{% endif %}">{{ s['language'] }}</span>
+            <span style="margin-left:auto;font-size:0.68rem;color:var(--muted)">{{ s['created_at'][:10] }}</span>
+          </div>
+          <div class="snippet-title"><a href="{{ url_for('view_snippet', sid=s['id']) }}">{{ s['title'] }}</a></div>
+          {% if s['description'] %}<p style="font-size:0.75rem;color:var(--muted);margin-bottom:8px">{{ s['description'] }}</p>{% endif %}
+          <div class="snippet-preview">{{ s['code'][:200] }}</div>
+          <div class="snippet-footer">
+            <span>❤ {{ s['likes']|length if s['likes'] else 0 }}</span>
+            <a href="{{ url_for('view_snippet', sid=s['id']) }}" style="color:var(--accent);text-decoration:none">View & comment →</a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><span class="empty-icon">💻</span><p>No snippets yet. Be the first to share code!</p><a href="{{ url_for('snippets') }}" class="btn btn-primary">Add Snippet</a></div>
+      {% endif %}
+    </div>
+
+    <!-- Sidebar -->
+    <div>
+      <!-- Members -->
+      <div class="members-card">
+        <h3>👥 Team Members</h3>
+        {% for m in members %}
+        <div class="member-row">
+          <div class="avatar" style="background:{{ m['avatar_color'] }};width:32px;height:32px;font-size:0.75rem;">{{ m['username'][0].upper() }}</div>
+          <div class="member-info">
+            <div class="member-name"><a href="{{ url_for('profile', username=m['username']) }}">{{ m['username'] }}</a></div>
+            {% if m['bio'] %}<div class="member-bio">{{ m['bio'] }}</div>{% endif %}
+          </div>
+          {% if m['id'] == user['id'] %}<span class="badge badge-accent">you</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- My Goals -->
+      <div class="members-card">
+        <h3>🎯 My Goals</h3>
+        {% if my_goals %}
+          {% for g in my_goals[:5] %}
+          <div class="goal-row">
+            <div class="goal-row-header">
+              <span class="goal-name">{{ g['title'] }}</span>
+              <span class="goal-pct">{{ g['progress'] }}%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:{{ g['progress'] }}%"></div></div>
+          </div>
+          {% endfor %}
+          <div style="margin-top:14px"><a href="{{ url_for('goals') }}" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center">Manage Goals</a></div>
+        {% else %}
+          <p style="font-size:0.75rem;color:var(--muted);margin-bottom:14px">No goals yet.</p>
+          <a href="{{ url_for('goals') }}" class="btn btn-primary btn-sm">Add First Goal</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

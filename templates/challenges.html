@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Challenges — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.challenges-layout { display:grid; grid-template-columns:1fr 260px; gap:24px; }
+.challenges-main h2 { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; margin-bottom:20px; }
+.challenge-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:6px;
+  padding:20px 22px; margin-bottom:14px; transition:border-color 0.2s; position:relative; overflow:hidden;
+}
+.challenge-card:hover { border-color:rgba(0,212,170,0.3); }
+.challenge-card.solved::after {
+  content:'✓ Solved'; position:absolute; top:14px; right:14px;
+  font-size:0.65rem; color:var(--accent); background:rgba(0,212,170,0.1);
+  border:1px solid rgba(0,212,170,0.25); padding:3px 8px; border-radius:3px;
+  letter-spacing:0.06em;
+}
+.c-header { display:flex; align-items:flex-start; gap:12px; margin-bottom:10px; }
+.c-title { font-family:'Playfair Display',serif; font-weight:700; font-size:1rem; flex:1; }
+.c-title a { color:var(--text); text-decoration:none; }
+.c-title a:hover { color:var(--accent); }
+.c-desc { font-size:0.78rem; color:var(--muted); line-height:1.7; margin-bottom:12px; }
+.c-footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:0.7rem; color:var(--muted); }
+.diff-easy { color:#3fb950; border-color:rgba(63,185,80,0.3); background:rgba(63,185,80,0.08); }
+.diff-medium { color:var(--orange); border-color:rgba(255,166,87,0.3); background:rgba(255,166,87,0.08); }
+.diff-hard { color:var(--red); border-color:rgba(255,123,114,0.3); background:rgba(255,123,114,0.08); }
+.points-badge { color:var(--accent2); font-size:0.68rem; background:rgba(124,106,245,0.08); border:1px solid rgba(124,106,245,0.2); padding:2px 8px; border-radius:3px; }
+
+/* Sidebar */
+.leaderboard-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:16px; }
+.leaderboard-card h3 { font-family:'Playfair Display',serif; font-size:0.9rem; font-weight:700; margin-bottom:14px; }
+.lb-row { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); }
+.lb-row:last-child { border-bottom:none; }
+.lb-rank { font-family:'Playfair Display',serif; font-size:0.85rem; font-weight:700; min-width:22px; color:var(--muted); }
+.lb-rank.top { color:var(--accent); }
+.lb-info { flex:1; }
+.lb-name { font-size:0.78rem; }
+.lb-name a { color:var(--text); text-decoration:none; }
+.lb-name a:hover { color:var(--accent); }
+.lb-sub { font-size:0.65rem; color:var(--muted); }
+.lb-pts { font-family:'Playfair Display',serif; font-size:0.85rem; font-weight:700; color:var(--accent); }
+
+.filter-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+.filter-chip {
+  font-size:0.7rem; padding:5px 14px; border-radius:20px; border:1px solid var(--border);
+  color:var(--muted); text-decoration:none; transition:all 0.2s;
+}
+.filter-chip:hover, .filter-chip.active { border-color:var(--accent); color:var(--accent); background:rgba(0,212,170,0.07); }
+@media(max-width:900px) { .challenges-layout { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div>
+      <h1>Challenges</h1>
+      <p>Post coding challenges, solve them, climb the leaderboard</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('add-challenge-modal')">+ Post Challenge</button>
+  </div>
+
+
+  {% if rooms %}
+  <div class="context-bar">
+    <span style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Scope:</span>
+    <a href="{{ url_for('challenges') }}" class="context-chip {% if not current_room %}active{% endif %}">🌐 Global</a>
+    {% for r in rooms %}
+    <a href="{{ url_for('challenges', room=r['id']) }}" class="context-chip {% if current_room==r['id'] %}active{% endif %}">🏠 {{ r['name'] }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="challenges-layout">
+    <div class="challenges-main">
+      <!-- Filters -->
+      <div class="filter-bar">
+        <a href="{{ url_for('challenges') }}" class="filter-chip {% if not diff_filter and not cat_filter %}active{% endif %}">All</a>
+        <a href="{{ url_for('challenges', diff='easy') }}" class="filter-chip {% if diff_filter=='easy' %}active{% endif %}">🟢 Easy</a>
+        <a href="{{ url_for('challenges', diff='medium') }}" class="filter-chip {% if diff_filter=='medium' %}active{% endif %}">🟡 Medium</a>
+        <a href="{{ url_for('challenges', diff='hard') }}" class="filter-chip {% if diff_filter=='hard' %}active{% endif %}">🔴 Hard</a>
+        {% for cat in categories %}
+        <a href="{{ url_for('challenges', cat=cat['category']) }}" class="filter-chip {% if cat_filter==cat['category'] %}active{% endif %}">{{ cat['category'] }}</a>
+        {% endfor %}
+      </div>
+
+      {% if challenges %}
+        {% for c in challenges %}
+        <div class="challenge-card {% if c['my_sub_count'] > 0 %}solved{% endif %}">
+          <div class="c-header">
+            <div class="c-title"><a href="{{ url_for('view_challenge', cid=c['id']) }}">{{ c['title'] }}</a></div>
+            <span class="badge diff-{{ c['difficulty'] }}">{{ c['difficulty'] }}</span>
+          </div>
+          <div class="c-desc">{{ c['description'][:200] }}{% if c['description']|length > 200 %}...{% endif %}</div>
+          <div class="c-footer">
+            <div class="avatar" style="background:{{ c['avatar_color'] }};width:20px;height:20px;font-size:0.58rem">{{ c['username'][0].upper() }}</div>
+            <a href="{{ url_for('profile', username=c['username']) }}" style="color:var(--muted);text-decoration:none">{{ c['username'] }}</a>
+            <span class="badge badge-blue">{{ c['category'] }}</span>
+            <span class="points-badge">+{{ c['points'] }}pts</span>
+            <span>👥 {{ c['sub_count'] }} submission{{ 's' if c['sub_count'] != 1 }}</span>
+            <span style="margin-left:auto">{{ c['created_at'][:10] }}</span>
+            {% if c['author_id'] == user['id'] %}
+            <form method="POST" action="{{ url_for('delete_challenge', cid=c['id']) }}" onsubmit="return confirm('Delete challenge?')">
+              <button class="btn btn-danger btn-sm" type="submit" style="padding:3px 8px">Delete</button>
+            </form>
+            {% endif %}
+            <a href="{{ url_for('view_challenge', cid=c['id']) }}" class="btn btn-secondary btn-sm">
+              {% if c['my_sub_count'] > 0 %}View Solution{% else %}Solve →{% endif %}
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><span class="empty-icon">⚔️</span><p>No challenges yet. Post the first one for your team!</p></div>
+      {% endif %}
+    </div>
+
+    <!-- Leaderboard -->
+    <div>
+      <div class="leaderboard-card">
+        <h3>🏆 Leaderboard</h3>
+        {% if leaderboard %}
+          {% for row in leaderboard %}
+          <div class="lb-row">
+            <div class="lb-rank {% if loop.index <= 3 %}top{% endif %}">
+              {% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}{{ loop.index }}{% endif %}
+            </div>
+            <div class="avatar" style="background:{{ row['avatar_color'] }};width:26px;height:26px;font-size:0.65rem">{{ row['username'][0].upper() }}</div>
+            <div class="lb-info">
+              <div class="lb-name"><a href="{{ url_for('profile', username=row['username']) }}">{{ row['username'] }}</a></div>
+              <div class="lb-sub">{{ row['solved'] or 0 }} solved</div>
+            </div>
+            <div class="lb-pts">{{ row['total_points'] or 0 }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p style="font-size:0.75rem;color:var(--muted)">No scores yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="leaderboard-card" style="font-size:0.75rem;color:var(--muted)">
+        <h3 style="margin-bottom:10px">📖 How it works</h3>
+        <p style="line-height:1.8">Anyone can post a challenge for the team. Solve challenges to earn points. Mark your submission as <span style="color:var(--accent)">solved</span>, <span style="color:var(--orange)">partial</span>, or <span style="color:var(--muted)">submitted</span>. Climb the leaderboard!</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Challenge Modal -->
+<div class="modal-overlay" id="add-challenge-modal">
+  <div class="modal" style="width:min(660px,92vw)">
+    <button class="modal-close" onclick="closeModal('add-challenge-modal')">✕</button>
+    <div class="modal-title">Post a Challenge</div>
+    <form method="POST" action="{{ url_for('add_challenge') }}">
+      <div class="form-group">
+        <label class="form-label">Title *</label>
+        <input class="form-input" type="text" name="title" placeholder="e.g. Implement a LRU Cache" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description & Requirements *</label>
+        <textarea class="form-textarea" name="description" style="min-height:120px" placeholder="Describe the problem clearly. Include examples, constraints, and expected behavior." required></textarea>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Difficulty</label>
+          <select class="form-select" name="difficulty">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-select" name="category">
+            <option>Algorithms</option>
+            <option>Data Structures</option>
+            <option>System Design</option>
+            <option>Web Dev</option>
+            <option>Database</option>
+            <option>Math</option>
+            <option>Open Ended</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Points</label>
+          <select class="form-select" name="points">
+            <option value="5">5 pts — Warm-up</option>
+            <option value="10" selected>10 pts — Standard</option>
+            <option value="20">20 pts — Hard</option>
+            <option value="30">30 pts — Boss</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Expected Output (optional)</label>
+          <input class="form-input" type="text" name="expected_output" placeholder="e.g. [1, 2, 3]">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Starter Code (optional)</label>
+        <textarea class="form-textarea" name="starter_code" style="min-height:80px;font-size:0.75rem" placeholder="def solve(input):&#10;    # your code here&#10;    pass"></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center">Post Challenge</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

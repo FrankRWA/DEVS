@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+{% block title %}{{ target['display_name'] or target['username'] }} — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── PROFILE COVER / HEADER ── */
+.profile-wrap { max-width:920px; margin:0 auto; }
+
+.profile-cover {
+  height:160px; border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  background:linear-gradient(135deg, var(--bg2) 0%, var(--surface2) 50%, var(--bg2) 100%);
+  position:relative; overflow:hidden;
+}
+.profile-cover::after {
+  content:'';
+  position:absolute; inset:0;
+  background:
+    radial-gradient(ellipse at 30% 50%, rgba(232,149,109,0.15) 0%, transparent 60%),
+    radial-gradient(ellipse at 70% 50%, rgba(126,184,164,0.1) 0%, transparent 55%);
+}
+[data-theme="light"] .profile-cover {
+  background:linear-gradient(135deg, #e8e0d5 0%, #ede6dc 50%, #e4ddd2 100%);
+}
+
+.profile-card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-top:none;
+  border-radius:0 0 var(--radius-lg) var(--radius-lg);
+  padding:0 32px 28px;
+  margin-bottom:24px;
+  box-shadow:var(--shadow);
+}
+
+/* Avatar sits on cover/card boundary */
+.avatar-area {
+  position:relative; display:inline-block;
+  margin-top:-52px; margin-bottom:14px;
+}
+.profile-pic {
+  width:100px; height:100px; border-radius:50%;
+  object-fit:cover; display:block;
+  border:4px solid var(--surface);
+  box-shadow:var(--shadow);
+}
+.profile-pic-letter {
+  width:100px; height:100px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Playfair Display', serif;
+  font-size:2.2rem; font-weight:700; color:#fff;
+  border:4px solid var(--surface);
+  box-shadow:var(--shadow);
+}
+.avatar-edit-btn {
+  position:absolute; bottom:4px; right:4px;
+  width:28px; height:28px; border-radius:50%;
+  background:var(--accent); color:#fff; border:none;
+  font-size:0.75rem; cursor:pointer; display:flex;
+  align-items:center; justify-content:center;
+  box-shadow:0 2px 8px rgba(0,0,0,0.3);
+  transition:transform 0.2s;
+}
+.avatar-edit-btn:hover { transform:scale(1.1); }
+
+.profile-main-row {
+  display:flex; justify-content:space-between;
+  align-items:flex-start; flex-wrap:wrap; gap:14px;
+}
+.display-name {
+  font-family:'Playfair Display', serif;
+  font-size:1.6rem; font-weight:700;
+  letter-spacing:-0.02em; line-height:1.2;
+}
+.username-handle { font-size:0.85rem; color:var(--muted); margin-top:2px; }
+.profile-bio-text {
+  font-size:0.88rem; color:var(--text2);
+  line-height:1.7; margin:12px 0; max-width:560px;
+}
+
+/* Contact row */
+.contact-row {
+  display:flex; flex-wrap:wrap; gap:10px; margin:14px 0;
+}
+.contact-pill {
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:0.78rem; color:var(--muted);
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:20px; padding:4px 12px;
+  text-decoration:none; transition:all 0.18s;
+}
+.contact-pill:hover { border-color:var(--accent); color:var(--accent); }
+.contact-pill .icon { font-size:0.9rem; }
+
+/* Stats strip */
+.stats-strip {
+  display:flex; gap:28px; padding:16px 0;
+  border-top:1px solid var(--border); margin-top:14px;
+}
+.stat-item { text-align:left; }
+.stat-num {
+  font-family:'Playfair Display', serif;
+  font-size:1.4rem; font-weight:700; color:var(--accent); line-height:1;
+}
+.stat-label { font-size:0.72rem; color:var(--muted); margin-top:2px; }
+
+/* ── TABS ── */
+.profile-tabs {
+  display:flex; gap:2px;
+  border-bottom:1px solid var(--border); margin-bottom:22px;
+}
+.tab-btn {
+  font-size:0.83rem; font-weight:500; padding:9px 18px;
+  background:transparent; border:none; cursor:pointer;
+  color:var(--muted); font-family:'Outfit',sans-serif;
+  border-bottom:2px solid transparent; margin-bottom:-1px;
+  transition:all 0.18s;
+}
+.tab-btn:hover { color:var(--text2); }
+.tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+.tab-pane { display:none; }
+.tab-pane.active { display:block; }
+
+/* ── CONTENT CARDS ── */
+.goal-row {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:16px 18px;
+  margin-bottom:10px; transition:border-color 0.18s;
+}
+.goal-row:hover { border-color:var(--border2); }
+.goal-title {
+  font-weight:600; font-size:0.9rem; margin-bottom:5px;
+  display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+}
+.snip-row {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:16px 18px;
+  margin-bottom:10px; transition:border-color 0.18s;
+}
+.snip-row:hover { border-color:var(--border2); }
+.snip-title { font-weight:600; font-size:0.9rem; }
+.snip-title a { color:var(--text); text-decoration:none; }
+.snip-title a:hover { color:var(--accent); }
+
+/* ── EDIT MODAL ── */
+.avatar-preview-wrap { text-align:center; margin-bottom:20px; }
+.avatar-preview {
+  width:80px; height:80px; border-radius:50%;
+  object-fit:cover; border:3px solid var(--border2);
+  margin:0 auto 10px;
+}
+.avatar-preview-letter {
+  width:80px; height:80px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.8rem; font-weight:700; color:#fff;
+  border:3px solid var(--border2); margin:0 auto 10px;
+  font-family:'Playfair Display',serif;
+}
+.file-input-label {
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:0.78rem; color:var(--muted); cursor:pointer;
+  padding:6px 14px; border:1px solid var(--border2);
+  border-radius:var(--radius); transition:all 0.18s;
+}
+.file-input-label:hover { border-color:var(--accent); color:var(--accent); }
+#avatarFileInput { display:none; }
+.field-icon { font-size:0.9rem; margin-right:2px; }
+.edit-section-title {
+  font-size:0.7rem; font-weight:700; letter-spacing:0.08em;
+  text-transform:uppercase; color:var(--muted);
+  margin:18px 0 10px; padding-bottom:6px;
+  border-bottom:1px solid var(--border);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+<div class="profile-wrap">
+
+  <!-- Cover + Card -->
+  <div class="profile-cover"></div>
+  <div class="profile-card">
+    <div class="avatar-area">
+      {% if target['avatar_url'] %}
+        <img src="{{ target['avatar_url'] }}" class="profile-pic" alt="{{ target['username'] }}">
+      {% else %}
+        <div class="profile-pic-letter" style="background:{{ target['avatar_color'] }}">{{ target['username'][0].upper() }}</div>
+      {% endif %}
+      {% if target['id'] == user['id'] %}
+      <button class="avatar-edit-btn" onclick="openModal('edit-profile-modal')" title="Edit profile">✏</button>
+      {% endif %}
+    </div>
+
+    <div class="profile-main-row">
+      <div>
+        <div class="display-name">{{ target['display_name'] or target['username'] }}</div>
+        {% if target['display_name'] %}<div class="username-handle">@{{ target['username'] }}</div>{% endif %}
+      </div>
+      {% if target['id'] == user['id'] %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm" onclick="openModal('edit-profile-modal')">Edit Profile</button>
+        <button class="btn btn-secondary btn-sm" onclick="openModal('change-password-modal')">🔑 Password</button>
+        <button class="btn btn-secondary btn-sm" onclick="openModal('security-modal')" title="{% if target['security_question'] %}Update security question{% else %}Set up password recovery{% endif %}">
+          {% if target['security_question'] %}🛡 Security{% else %}⚠ Set Recovery{% endif %}
+        </button>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if target['bio'] %}
+    <div class="profile-bio-text">{{ target['bio'] }}</div>
+    {% endif %}
+
+    <!-- Contact pills -->
+    {% set has_contact = target['email'] or target['github'] or target['whatsapp'] or target['contact'] %}
+    {% if has_contact %}
+    <div class="contact-row">
+      {% if target['email'] %}
+      <a href="mailto:{{ target['email'] }}" class="contact-pill">
+        <span class="icon">✉</span> {{ target['email'] }}
+      </a>
+      {% endif %}
+      {% if target['github'] %}
+      <a href="https://github.com/{{ target['github'] }}" target="_blank" class="contact-pill">
+        <span class="icon">⌥</span> {{ target['github'] }}
+      </a>
+      {% endif %}
+      {% if target['whatsapp'] %}
+      <a href="https://wa.me/{{ target['whatsapp']|replace(' ','')|replace('+','') }}" target="_blank" class="contact-pill">
+        <span class="icon">💬</span> {{ target['whatsapp'] }}
+      </a>
+      {% endif %}
+      {% if target['contact'] %}
+      <span class="contact-pill">
+        <span class="icon">🔗</span> {{ target['contact'] }}
+      </span>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="stats-strip">
+      <div class="stat-item">
+        <div class="stat-num">{{ goals|length }}</div>
+        <div class="stat-label">Goals</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">{{ snippets|length }}</div>
+        <div class="stat-label">Snippets</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">{{ goals|selectattr('status','equalto','completed')|list|length }}</div>
+        <div class="stat-label">Completed</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">{{ snippets|sum(attribute='likes')|default(0) if false else snippets|length }}</div>
+        <div class="stat-label">Contributions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="profile-tabs">
+    <button class="tab-btn active" onclick="switchTab('goals',this)">Goals ({{ goals|length }})</button>
+    <button class="tab-btn" onclick="switchTab('snippets',this)">Snippets ({{ snippets|length }})</button>
+  </div>
+
+  <!-- Goals -->
+  <div class="tab-pane active" id="tab-goals">
+    {% if goals %}
+      {% for g in goals %}
+      <div class="goal-row">
+        <div class="goal-title">
+          <span>{{ g['title'] }}</span>
+          <span class="badge {% if g['status']=='completed' %}badge-green{% elif g['status']=='in_progress' %}badge-accent{% else %}badge-muted{% endif %}">
+            {{ g['status'].replace('_',' ') }}
+          </span>
+        </div>
+        {% if g['description'] %}<div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">{{ g['description'] }}</div>{% endif %}
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="progress-track" style="flex:1"><div class="progress-fill" style="width:{{ g['progress'] }}%"></div></div>
+          <span style="font-size:0.78rem;color:var(--accent);min-width:34px;text-align:right;font-weight:600">{{ g['progress'] }}%</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center">
+          <span class="badge badge-blue">{{ g['category'] }}</span>
+          {% if g['target_date'] %}<span style="font-size:0.72rem;color:var(--muted)">📅 {{ g['target_date'] }}</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty"><span class="empty-icon">🎯</span><p>No goals set yet.</p></div>
+    {% endif %}
+  </div>
+
+  <!-- Snippets -->
+  <div class="tab-pane" id="tab-snippets">
+    {% if snippets %}
+      {% for s in snippets %}
+      {% set likes_list = s['likes']|from_json %}
+      <div class="snip-row">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+          <div class="snip-title"><a href="{{ url_for('view_snippet', sid=s['id']) }}">{{ s['title'] }}</a></div>
+          <span class="badge badge-{% if s['language']=='python' %}accent{% elif s['language'] in ['javascript','typescript'] %}orange{% else %}blue{% endif %}">{{ s['language'] }}</span>
+          <span style="margin-left:auto;font-size:0.72rem;color:var(--muted)">{{ s['created_at'][:10] }}</span>
+        </div>
+        {% if s['description'] %}<p style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">{{ s['description'] }}</p>{% endif %}
+        <div class="code-block" style="max-height:72px;overflow:hidden;position:relative">{{ s['code'][:220] }}<div style="position:absolute;bottom:0;left:0;right:0;height:30px;background:linear-gradient(transparent,var(--bg))"></div></div>
+        <div style="margin-top:10px;font-size:0.78rem;color:var(--muted);display:flex;gap:14px">
+          <span>♥ {{ likes_list|length }}</span>
+          <a href="{{ url_for('view_snippet', sid=s['id']) }}" style="color:var(--accent);text-decoration:none">Open →</a>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty"><span class="empty-icon">💻</span><p>No snippets shared yet.</p></div>
+    {% endif %}
+  </div>
+
+</div>
+</div>
+
+<!-- ── EDIT PROFILE MODAL ── -->
+{% if target['id'] == user['id'] %}
+<div class="modal-overlay" id="edit-profile-modal">
+  <div class="modal" style="width:min(600px,100%)">
+    <button class="modal-close" onclick="closeModal('edit-profile-modal')">✕</button>
+    <div class="modal-title">Edit Profile</div>
+    <form method="POST" action="{{ url_for('update_profile') }}" enctype="multipart/form-data">
+
+      <!-- Avatar upload -->
+      <div class="avatar-preview-wrap">
+        {% if target['avatar_url'] %}
+          <img src="{{ target['avatar_url'] }}" class="avatar-preview" id="avatarPreview" alt="">
+        {% else %}
+          <div class="avatar-preview-letter" style="background:{{ target['avatar_color'] }}" id="avatarPreviewLetter">{{ target['username'][0].upper() }}</div>
+          <img src="" class="avatar-preview" id="avatarPreview" style="display:none" alt="">
+        {% endif %}
+        <br>
+        <label class="file-input-label" for="avatarFileInput">
+          📷 Choose photo
+        </label>
+        <input type="file" id="avatarFileInput" name="avatar" accept="image/png,image/jpeg,image/gif,image/webp">
+        <p style="font-size:0.72rem;color:var(--muted);margin-top:6px">JPG, PNG, WebP or GIF · max 5 MB</p>
+      </div>
+
+      <div class="edit-section-title">Identity</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Display Name</label>
+          <input class="form-input" type="text" name="display_name" value="{{ target['display_name'] or '' }}" placeholder="{{ target['username'] }}">
+          <div class="form-hint">Shown instead of username</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Username (login)</label>
+          <input class="form-input" type="text" value="{{ target['username'] }}" disabled style="opacity:0.5;cursor:not-allowed">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bio</label>
+        <textarea class="form-textarea" name="bio" placeholder="Tell your team about yourself...">{{ target['bio'] or '' }}</textarea>
+      </div>
+
+      <div class="edit-section-title">Contact & Social</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label"><span class="field-icon">✉</span> Email</label>
+          <input class="form-input" type="email" name="email" value="{{ target['email'] or '' }}" placeholder="you@email.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label"><span class="field-icon">⌥</span> GitHub</label>
+          <input class="form-input" type="text" name="github" value="{{ target['github'] or '' }}" placeholder="username (no @)">
+        </div>
+        <div class="form-group">
+          <label class="form-label"><span class="field-icon">💬</span> WhatsApp</label>
+          <input class="form-input" type="text" name="whatsapp" value="{{ target['whatsapp'] or '' }}" placeholder="+1 234 567 8900">
+        </div>
+        <div class="form-group">
+          <label class="form-label"><span class="field-icon">🔗</span> Other Contact</label>
+          <input class="form-input" type="text" name="contact" value="{{ target['contact'] or '' }}" placeholder="LinkedIn, Discord, etc.">
+        </div>
+      </div>
+
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center;margin-top:6px">Save Changes</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── CHANGE PASSWORD MODAL ── -->
+{% if target['id'] == user['id'] %}
+<div class="modal-overlay" id="change-password-modal">
+  <div class="modal" style="width:min(440px,100%)">
+    <button class="modal-close" onclick="closeModal('change-password-modal')">✕</button>
+    <div class="modal-title">Change Password</div>
+    <form method="POST" action="{{ url_for('change_password') }}">
+      <div class="form-group">
+        <label class="form-label">Current Password</label>
+        <input class="form-input" type="password" name="current_password" placeholder="Your current password" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Password</label>
+        <input class="form-input" type="password" name="new_password" id="newPw" placeholder="At least 6 characters" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm New Password</label>
+        <input class="form-input" type="password" name="confirm_password" id="confirmPw" placeholder="Repeat new password" required>
+        <div class="form-hint" id="pwMatchHint"></div>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center">Update Password</button>
+    </form>
+  </div>
+</div>
+
+<!-- ── SECURITY QUESTION MODAL ── -->
+<div class="modal-overlay" id="security-modal">
+  <div class="modal" style="width:min(480px,100%)">
+    <button class="modal-close" onclick="closeModal('security-modal')">✕</button>
+    <div class="modal-title">{% if target['security_question'] %}Update{% else %}Set{% endif %} Security Question</div>
+    <p style="font-size:0.83rem;color:var(--muted);margin-bottom:20px;line-height:1.6">
+      This lets you reset your password if you forget it — no email needed. Pick a question only you know the answer to.
+    </p>
+    <form method="POST" action="{{ url_for('set_security') }}">
+      <div class="form-group">
+        <label class="form-label">Security Question</label>
+        <select class="form-select" name="security_question" id="secQSelect">
+          <option value="">— choose a question —</option>
+          <option value="What was the name of your first pet?" {% if target['security_question']=="What was the name of your first pet?" %}selected{% endif %}>What was the name of your first pet?</option>
+          <option value="What city were you born in?" {% if target['security_question']=="What city were you born in?" %}selected{% endif %}>What city were you born in?</option>
+          <option value="What is your mother's maiden name?" {% if target['security_question']=="What is your mother's maiden name?" %}selected{% endif %}>What is your mother's maiden name?</option>
+          <option value="What was the name of your first school?" {% if target['security_question']=="What was the name of your first school?" %}selected{% endif %}>What was the name of your first school?</option>
+          <option value="What is your favourite childhood book?" {% if target['security_question']=="What is your favourite childhood book?" %}selected{% endif %}>What is your favourite childhood book?</option>
+          <option value="Custom question…" id="customOpt">Custom question…</option>
+        </select>
+      </div>
+      <div class="form-group" id="customQGroup" style="display:none">
+        <label class="form-label">Your Custom Question</label>
+        <input class="form-input" type="text" name="security_question_custom" id="customQInput" placeholder="Write your own question">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your Answer</label>
+        <input class="form-input" type="text" name="security_answer" placeholder="Answer (case-insensitive)" required>
+        <div class="form-hint">Answers are stored encrypted. Keep it memorable!</div>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center" id="secSaveBtn">
+        {% if target['security_question'] %}Update{% else %}Save{% endif %} Security Question
+      </button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// Live avatar preview
+const fileInput = document.getElementById('avatarFileInput');
+if(fileInput) {
+  fileInput.addEventListener('change', function() {
+    if(this.files && this.files[0]) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const preview = document.getElementById('avatarPreview');
+        const letter = document.getElementById('avatarPreviewLetter');
+        if(preview) { preview.src = e.target.result; preview.style.display='block'; }
+        if(letter)  { letter.style.display='none'; }
+      };
+      reader.readAsDataURL(this.files[0]);
+    }
+  });
+}
+
+// Password match indicator
+const newPw = document.getElementById('newPw');
+const confirmPw = document.getElementById('confirmPw');
+const hint = document.getElementById('pwMatchHint');
+function checkMatch() {
+  if(!confirmPw.value) { hint.textContent=''; return; }
+  if(newPw.value === confirmPw.value) {
+    hint.textContent = '✓ Passwords match';
+    hint.style.color = 'var(--green)';
+  } else {
+    hint.textContent = '✗ Passwords do not match';
+    hint.style.color = 'var(--red)';
+  }
+}
+if(newPw) newPw.addEventListener('input', checkMatch);
+if(confirmPw) confirmPw.addEventListener('input', checkMatch);
+
+// Security question custom input toggle
+const secSelect = document.getElementById('secQSelect');
+const customGroup = document.getElementById('customQGroup');
+const customInput = document.getElementById('customQInput');
+const secSaveBtn = document.getElementById('secSaveBtn');
+if(secSelect) {
+  secSelect.addEventListener('change', function() {
+    if(this.value === 'Custom question…') {
+      customGroup.style.display = 'block';
+      customInput.required = true;
+    } else {
+      customGroup.style.display = 'none';
+      customInput.required = false;
+    }
+  });
+  // On form submit, merge custom question into select value
+  secSelect.closest('form').addEventListener('submit', function(e) {
+    if(secSelect.value === 'Custom question…') {
+      if(!customInput.value.trim()) { e.preventDefault(); return; }
+      // Replace the security_question field value with custom text
+      const hidden = document.createElement('input');
+      hidden.type = 'hidden';
+      hidden.name = 'security_question';
+      hidden.value = customInput.value.trim();
+      this.appendChild(hidden);
+      secSelect.name = '_security_question_select'; // disable original
+    }
+  });
+}
+</script>
+{% endblock %}

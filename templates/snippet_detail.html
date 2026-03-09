@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ snippet['title'] }} — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.snippet-detail { max-width:860px; }
+.s-header { margin-bottom:28px; }
+.s-header h2 { font-family:'Playfair Display',serif; font-size:1.6rem; font-weight:800; letter-spacing:-0.02em; margin-bottom:10px; }
+.s-meta-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.code-block {
+  background:var(--bg); border:1px solid var(--border); border-radius:6px;
+  padding:20px 22px; font-size:0.8rem; color:#a5d6ff; overflow-x:auto;
+  white-space:pre; font-family:'Fira Code',monospace; line-height:1.7;
+  position:relative; margin-bottom:28px;
+}
+.copy-btn {
+  position:absolute; top:12px; right:12px; background:var(--surface2); border:1px solid var(--border);
+  color:var(--muted); font-family:'Fira Code',monospace; font-size:0.65rem;
+  padding:4px 10px; border-radius:4px; cursor:pointer; transition:all 0.2s;
+}
+.copy-btn:hover { color:var(--accent); border-color:var(--accent); }
+.comments-section h3 { font-family:'Playfair Display',serif; font-size:1rem; font-weight:700; margin-bottom:20px; }
+.comment { display:flex; gap:14px; padding:14px 0; border-bottom:1px solid var(--border); }
+.comment:last-of-type { border-bottom:none; }
+.comment-body { flex:1; }
+.comment-header { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+.comment-author { font-size:0.78rem; color:var(--text); }
+.comment-time { font-size:0.68rem; color:var(--muted); }
+.comment-text { font-size:0.82rem; color:var(--muted); line-height:1.7; }
+.comment-form { display:flex; gap:12px; align-items:flex-start; margin-top:20px; padding-top:20px; border-top:1px solid var(--border); }
+.back-link { display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:0.75rem; margin-bottom:24px; transition:color 0.2s; }
+.back-link:hover { color:var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <a href="{{ url_for('snippets') }}" class="back-link">← Back to Snippets</a>
+
+  <div class="snippet-detail">
+    <div class="s-header">
+      <div class="s-meta-row" style="margin-bottom:12px">
+        <div class="avatar" style="background:{{ snippet['avatar_color'] }};width:28px;height:28px;font-size:0.7rem;">{{ snippet['username'][0].upper() }}</div>
+        <a href="{{ url_for('profile', username=snippet['username']) }}" style="font-size:0.78rem;color:var(--muted);text-decoration:none">{{ snippet['username'] }}</a>
+        <span class="badge badge-{% if snippet['language']=='python' %}accent{% elif snippet['language']=='javascript' %}orange{% else %}purple{% endif %}">{{ snippet['language'] }}</span>
+        <span style="font-size:0.68rem;color:var(--muted)">{{ snippet['created_at'][:16].replace('T',' ') }}</span>
+      </div>
+      <h2>{{ snippet['title'] }}</h2>
+      {% if snippet['description'] %}<p style="color:var(--muted);font-size:0.85rem;line-height:1.7">{{ snippet['description'] }}</p>{% endif %}
+      {% set tags = snippet['tags']|from_json %}
+      {% if tags %}
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+        {% for t in tags %}<span style="font-size:0.65rem;padding:3px 10px;background:rgba(124,106,245,0.08);border:1px solid rgba(124,106,245,0.15);border-radius:3px;color:var(--accent2)">{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="code-block">
+      <button class="copy-btn" onclick="copyCode(this)">Copy</button>{{ snippet['code'] }}</div>
+
+    {% set likes_list = snippet['likes']|from_json %}
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:32px">
+      <button class="btn btn-secondary btn-sm like-btn {% if user['id'] in likes_list %}liked{% endif %}"
+        onclick="likeSnippet({{ snippet['id'] }}, this)"
+        style="{% if user['id'] in likes_list %}color:var(--red);border-color:var(--red);{% endif %}">
+        ♥ <span class="like-count">{{ likes_list|length }}</span> Like{{ 's' if likes_list|length != 1 }}
+      </button>
+      {% if snippet['user_id'] == user['id'] %}
+      <form method="POST" action="{{ url_for('delete_snippet', sid=snippet['id']) }}" onsubmit="return confirm('Delete this snippet?')">
+        <button class="btn btn-danger btn-sm" type="submit">Delete Snippet</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <!-- Comments -->
+    <div class="comments-section">
+      <h3>💬 Comments ({{ comments|length }})</h3>
+      {% if comments %}
+        {% for c in comments %}
+        <div class="comment">
+          <div class="avatar" style="background:{{ c['avatar_color'] }};width:30px;height:30px;font-size:0.7rem;flex-shrink:0">{{ c['username'][0].upper() }}</div>
+          <div class="comment-body">
+            <div class="comment-header">
+              <span class="comment-author">{{ c['username'] }}</span>
+              <span class="comment-time">{{ c['created_at'][:16].replace('T',' ') }}</span>
+            </div>
+            <div class="comment-text">{{ c['content'] }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:var(--muted);font-size:0.78rem;margin-bottom:20px">No comments yet. Start the discussion!</p>
+      {% endif %}
+
+      <div class="comment-form">
+        <div class="avatar" style="background:{{ user['avatar_color'] }};width:30px;height:30px;font-size:0.7rem;flex-shrink:0">{{ user['username'][0].upper() }}</div>
+        <form method="POST" action="{{ url_for('add_comment', sid=snippet['id']) }}" style="flex:1;display:flex;gap:10px;align-items:flex-end">
+          <textarea class="form-textarea" name="content" placeholder="Add a comment..." style="min-height:60px;flex:1" required></textarea>
+          <button class="btn btn-primary btn-sm" type="submit">Post</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function copyCode(btn) {
+  const code = btn.closest('.code-block').textContent.replace('Copy','').trim();
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = 'Copied!'; btn.style.color='var(--accent)';
+    setTimeout(() => { btn.textContent='Copy'; btn.style.color=''; }, 2000);
+  });
+}
+async function likeSnippet(sid, btn) {
+  const res = await fetch(`/snippets/${sid}/like`, {method:'POST'});
+  const data = await res.json();
+  btn.querySelector('.like-count').textContent = data.likes;
+  if (data.liked) { btn.style.color='var(--red)'; btn.style.borderColor='var(--red)'; }
+  else { btn.style.color=''; btn.style.borderColor=''; }
+}
+</script>
+{% endblock %}

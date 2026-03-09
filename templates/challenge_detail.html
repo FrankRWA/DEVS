@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}{{ challenge['title'] }} — DevTrack{% endblock %}
+
+{% block extra_css %}
+<style>
+.challenge-layout { display:grid; grid-template-columns:1fr 360px; gap:24px; align-items:start; }
+.challenge-body { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:28px; margin-bottom:20px; position:relative; overflow:hidden; }
+.challenge-body::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+.challenge-title { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:800; letter-spacing:-0.02em; margin-bottom:14px; }
+.c-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+.challenge-desc { font-size:0.84rem; line-height:1.85; color:var(--muted); white-space:pre-wrap; }
+.starter-code {
+  background:var(--bg); border:1px solid var(--border); border-radius:6px;
+  padding:16px 18px; font-size:0.78rem; color:#a5d6ff; white-space:pre;
+  overflow-x:auto; margin-top:18px; font-family:'Fira Code',monospace; line-height:1.7;
+}
+.starter-label { font-size:0.68rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-top:18px; margin-bottom:6px; }
+.expected-output { background:rgba(0,212,170,0.05); border:1px solid rgba(0,212,170,0.2); border-radius:4px; padding:10px 14px; font-size:0.78rem; color:var(--accent); margin-top:10px; font-family:'Fira Code',monospace; }
+
+/* Submit panel */
+.submit-panel { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:24px; position:sticky; top:76px; }
+.submit-panel h3 { font-family:'Playfair Display',serif; font-size:1rem; font-weight:700; margin-bottom:18px; }
+.code-editor { width:100%; background:var(--bg); border:1px solid var(--border); color:#a5d6ff; font-family:'Fira Code',monospace; font-size:0.75rem; padding:14px 16px; border-radius:6px; outline:none; resize:vertical; min-height:200px; line-height:1.7; transition:border-color 0.2s; }
+.code-editor:focus { border-color:var(--accent); }
+.status-row { display:flex; gap:8px; margin:14px 0; }
+.status-opt { flex:1; }
+.status-opt input { display:none; }
+.status-opt label {
+  display:block; text-align:center; padding:8px 6px; border:1px solid var(--border);
+  border-radius:4px; font-size:0.68rem; letter-spacing:0.06em; cursor:pointer;
+  transition:all 0.2s; color:var(--muted);
+}
+.status-opt input:checked + label.solved-lbl { border-color:var(--accent); background:rgba(0,212,170,0.1); color:var(--accent); }
+.status-opt input:checked + label.partial-lbl { border-color:var(--orange); background:rgba(255,166,87,0.1); color:var(--orange); }
+.status-opt input:checked + label.sub-lbl { border-color:var(--accent2); background:rgba(124,106,245,0.1); color:var(--accent2); }
+
+/* Submissions list */
+.submissions-section { margin-top:20px; }
+.submissions-section h3 { font-family:'Playfair Display',serif; font-size:1rem; font-weight:700; margin-bottom:14px; }
+.sub-card { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:16px 18px; margin-bottom:10px; transition:border-color 0.2s; }
+.sub-card:hover { border-color:rgba(0,212,170,0.2); }
+.sub-header { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.sub-code { background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:12px 14px; font-size:0.72rem; color:#a5d6ff; white-space:pre; overflow-x:auto; max-height:100px; overflow-y:hidden; font-family:'Fira Code',monospace; position:relative; }
+.sub-code::after { content:''; position:absolute; bottom:0; left:0; right:0; height:28px; background:linear-gradient(transparent,var(--bg)); }
+.expand-btn { background:none; border:none; color:var(--accent); font-family:'Fira Code',monospace; font-size:0.68rem; cursor:pointer; padding:4px 0; display:block; margin-top:4px; }
+.diff-easy { color:#3fb950; } .diff-medium { color:var(--orange); } .diff-hard { color:var(--red); }
+.back-link { display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:0.75rem; margin-bottom:20px; transition:color 0.2s; }
+.back-link:hover { color:var(--accent); }
+@media(max-width:900px) { .challenge-layout { grid-template-columns:1fr; } .submit-panel { position:static; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <a href="{{ url_for('challenges') }}" class="back-link">← Back to Challenges</a>
+
+  <div class="challenge-layout">
+    <!-- Left: Problem + Submissions -->
+    <div>
+      <div class="challenge-body">
+        <div class="c-meta">
+          <span class="badge diff-{{ challenge['difficulty'] }}">{{ challenge['difficulty'] }}</span>
+          <span class="badge badge-blue">{{ challenge['category'] }}</span>
+          <span class="points-badge" style="color:var(--accent2);font-size:0.68rem;background:rgba(124,106,245,0.08);border:1px solid rgba(124,106,245,0.2);padding:2px 8px;border-radius:3px">+{{ challenge['points'] }} pts</span>
+          <span style="font-size:0.68rem;color:var(--muted);margin-left:auto">by
+            <a href="{{ url_for('profile', username=challenge['username']) }}" style="color:var(--muted);text-decoration:none">{{ challenge['username'] }}</a>
+            · {{ challenge['created_at'][:10] }}
+          </span>
+        </div>
+        <div class="challenge-title">{{ challenge['title'] }}</div>
+        <div class="challenge-desc">{{ challenge['description'] }}</div>
+
+        {% if challenge['expected_output'] %}
+        <div class="starter-label">Expected Output</div>
+        <div class="expected-output">{{ challenge['expected_output'] }}</div>
+        {% endif %}
+
+        {% if challenge['starter_code'] %}
+        <div class="starter-label">Starter Code</div>
+        <div class="starter-code" id="starterCode">{{ challenge['starter_code'] }}</div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="useStarter()">Use as template ↓</button>
+        {% endif %}
+      </div>
+
+      <!-- Submissions -->
+      <div class="submissions-section">
+        <h3>👥 Team Submissions ({{ submissions|length }})</h3>
+        {% if submissions %}
+          {% for s in submissions %}
+          <div class="sub-card">
+            <div class="sub-header">
+              <div class="avatar" style="background:{{ s['avatar_color'] }};width:24px;height:24px;font-size:0.6rem">{{ s['username'][0].upper() }}</div>
+              <a href="{{ url_for('profile', username=s['username']) }}" style="font-size:0.78rem;color:var(--text);text-decoration:none">{{ s['username'] }}</a>
+              <span class="badge badge-{% if s['language']=='python' %}accent{% elif s['language']=='javascript' %}orange{% else %}purple{% endif %}">{{ s['language'] }}</span>
+              <span class="badge {% if s['status']=='solved' %}badge-accent{% elif s['status']=='partial' %}badge-orange{% else %}badge-purple{% endif %}">{{ s['status'] }}</span>
+              <span style="font-size:0.65rem;color:var(--muted);margin-left:auto">{{ s['created_at'][:16].replace('T',' ') }}</span>
+            </div>
+            {% if s['note'] %}<p style="font-size:0.75rem;color:var(--muted);margin-bottom:8px;line-height:1.6">{{ s['note'] }}</p>{% endif %}
+            <div class="sub-code" id="subcode-{{ s['id'] }}">{{ s['code'] }}</div>
+            <button class="expand-btn" onclick="toggleExpand('subcode-{{ s['id'] }}', this)">Show full code ↓</button>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty" style="padding:40px 0"><span class="empty-icon">🤔</span><p>No submissions yet. Be the first to solve it!</p></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right: Submit form -->
+    <div>
+      <div class="submit-panel">
+        <h3>{% if my_sub %}Update Your Solution{% else %}Submit Solution{% endif %}</h3>
+        {% if my_sub %}
+        <div style="margin-bottom:14px;padding:10px 14px;background:rgba(0,212,170,0.06);border:1px solid rgba(0,212,170,0.2);border-radius:4px;font-size:0.75rem;color:var(--accent)">
+          You submitted on {{ my_sub['created_at'][:10] }} — status: <strong>{{ my_sub['status'] }}</strong>
+        </div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('submit_challenge', cid=challenge['id']) }}">
+          <div class="form-group">
+            <label class="form-label">Language</label>
+            <select class="form-select" name="language">
+              <option value="python">Python</option>
+              <option value="javascript">JavaScript</option>
+              <option value="typescript">TypeScript</option>
+              <option value="c">C</option>
+              <option value="cpp">C++</option>
+              <option value="java">Java</option>
+              <option value="go">Go</option>
+              <option value="rust">Rust</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Your Code *</label>
+            <textarea class="code-editor" name="code" id="codeEditor" placeholder="# Write your solution here..." required>{% if my_sub %}{{ my_sub['code'] }}{% endif %}</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <div class="status-row">
+              <div class="status-opt">
+                <input type="radio" name="status" value="solved" id="s-solved" {% if my_sub and my_sub['status']=='solved' %}checked{% endif %}>
+                <label for="s-solved" class="solved-lbl">✓ Solved</label>
+              </div>
+              <div class="status-opt">
+                <input type="radio" name="status" value="partial" id="s-partial" {% if my_sub and my_sub['status']=='partial' %}checked{% endif %}>
+                <label for="s-partial" class="partial-lbl">~ Partial</label>
+              </div>
+              <div class="status-opt">
+                <input type="radio" name="status" value="submitted" id="s-sub" {% if not my_sub or my_sub['status']=='submitted' %}checked{% endif %}>
+                <label for="s-sub" class="sub-lbl">↑ WIP</label>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notes (optional)</label>
+            <textarea class="form-textarea" name="note" placeholder="Explain your approach, time complexity, etc.">{% if my_sub %}{{ my_sub['note'] }}{% endif %}</textarea>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center">
+            {% if my_sub %}Update Submission{% else %}Submit →{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function useStarter() {
+  const starter = document.getElementById('starterCode');
+  if (starter) {
+    document.getElementById('codeEditor').value = starter.textContent;
+    document.getElementById('codeEditor').focus();
+    document.querySelector('.submit-panel').scrollIntoView({behavior:'smooth'});
+  }
+}
+function toggleExpand(id, btn) {
+  const el = document.getElementById(id);
+  if (el.style.maxHeight === 'none') {
+    el.style.maxHeight = '100px'; el.style.overflowY = 'hidden';
+    btn.textContent = 'Show full code ↓';
+  } else {
+    el.style.maxHeight = 'none'; el.style.overflowY = 'auto';
+    btn.textContent = 'Collapse ↑';
+  }
+}
+</script>
+{% endblock %}

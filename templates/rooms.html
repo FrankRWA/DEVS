@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Rooms — DevTrack{% endblock %}
+{% block extra_css %}
+<style>
+.rooms-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; margin-bottom:32px; }
+.room-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:22px; text-decoration:none; color:var(--text); transition:all 0.2s;
+  display:block; position:relative; overflow:hidden;
+}
+.room-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,var(--accent),var(--accent2)); opacity:0; transition:opacity 0.2s; }
+.room-card:hover { border-color:rgba(0,212,170,0.4); transform:translateY(-2px); box-shadow:var(--shadow); }
+.room-card:hover::before { opacity:1; }
+[data-theme="light"] .room-card:hover { border-color:rgba(9,105,218,0.35); }
+.room-name { font-family:'Playfair Display',serif; font-weight:700; font-size:1.05rem; margin-bottom:6px; display:flex; align-items:center; gap:8px; }
+.room-desc { font-size:0.75rem; color:var(--muted); line-height:1.7; margin-bottom:14px; min-height:32px; }
+.room-meta { display:flex; align-items:center; gap:10px; font-size:0.68rem; color:var(--muted); }
+.room-badge { font-size:0.62rem; padding:2px 7px; border-radius:3px; border:1px solid var(--border); background:var(--surface2); }
+.room-badge.owner { border-color:rgba(0,212,170,0.3); color:var(--accent); background:rgba(0,212,170,0.08); }
+.room-badge.public { border-color:rgba(121,192,255,0.3); color:var(--blue); background:rgba(121,192,255,0.08); }
+.section-title { font-family:'Playfair Display',serif; font-size:1rem; font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+.join-box { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+.join-box .form-group { flex:1; min-width:200px; margin-bottom:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+    <div>
+      <h1>Rooms</h1>
+      <p>Create private team rooms or join one with an invite code</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('create-room-modal')">+ Create Room</button>
+  </div>
+
+  <!-- Join by code -->
+  <div class="join-box" style="margin-bottom:28px">
+    <div class="form-group">
+      <label class="form-label">Join with Invite Code</label>
+      <form method="POST" action="{{ url_for('join_room') }}" style="display:flex;gap:10px">
+        <input class="form-input" type="text" name="invite_code" placeholder="e.g. ABC12345" style="text-transform:uppercase;letter-spacing:0.1em" required>
+        <button class="btn btn-secondary" type="submit" style="flex-shrink:0">Join →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- My Rooms -->
+  <div class="section-title">🏠 My Rooms <span style="font-size:0.72rem;color:var(--muted);font-weight:400">{{ my_rooms|length }}</span></div>
+  {% if my_rooms %}
+  <div class="rooms-grid">
+    {% for room in my_rooms %}
+    <a href="{{ url_for('room_detail', room_id=room['id']) }}" class="room-card">
+      <div class="room-name">
+        {{ room['name'] }}
+        {% if room['is_public'] %}<span class="room-badge public">Public</span>{% endif %}
+        {% if room['role']=='owner' %}<span class="room-badge owner">Owner</span>{% endif %}
+      </div>
+      <div class="room-desc">{{ room['description'] or 'No description.' }}</div>
+      <div class="room-meta">
+        <span>👥 {{ room['member_count'] }} member{{ 's' if room['member_count']!=1 }}</span>
+        <span>· {{ room['created_at'][:10] }}</span>
+        <span style="margin-left:auto;letter-spacing:0.1em;color:var(--accent);font-size:0.62rem">{{ room['invite_code'] }}</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty" style="padding:30px 0"><span class="empty-icon">🏠</span><p>You're not in any rooms yet. Create one or join with a code.</p></div>
+  {% endif %}
+
+  <!-- Public Rooms -->
+  {% if public_rooms %}
+  <div class="section-title" style="margin-top:20px">🌐 Public Rooms</div>
+  <div class="rooms-grid">
+    {% for room in public_rooms %}
+    <div class="room-card" style="text-decoration:none">
+      <div class="room-name">{{ room['name'] }}<span class="room-badge public">Public</span></div>
+      <div class="room-desc">{{ room['description'] or 'No description.' }}</div>
+      <div class="room-meta" style="justify-content:space-between">
+        <span>👥 {{ room['member_count'] }} · by {{ room['owner_name'] }}</span>
+        {% if room['is_member'] %}
+          <a href="{{ url_for('room_detail', room_id=room['id']) }}" class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Open →</a>
+        {% else %}
+          <form method="POST" action="{{ url_for('join_room') }}" onclick="event.stopPropagation()">
+            <input type="hidden" name="invite_code" value="{{ room['invite_code'] }}">
+            <button class="btn btn-primary btn-sm" type="submit">Join</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Create Room Modal -->
+<div class="modal-overlay" id="create-room-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('create-room-modal')">✕</button>
+    <div class="modal-title">Create a Room</div>
+    <form method="POST" action="{{ url_for('create_room') }}">
+      <div class="form-group">
+        <label class="form-label">Room Name *</label>
+        <input class="form-input" type="text" name="name" placeholder="e.g. Internship Prep Squad" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" name="description" placeholder="What's this room for?"></textarea>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:10px">
+        <input type="checkbox" name="is_public" id="is_public" style="width:16px;height:16px;accent-color:var(--accent)">
+        <label for="is_public" style="font-size:0.78rem;cursor:pointer">Make public (anyone can find and join)</label>
+      </div>
+      <p style="font-size:0.72rem;color:var(--muted);margin-bottom:16px">An invite code will be auto-generated. Share it with friends to let them join.</p>
+      <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center">Create Room →</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

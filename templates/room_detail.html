@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}{{ room['name'] }} — DevTrack{% endblock %}
+{% block extra_css %}
+<style>
+.room-header {
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:28px; margin-bottom:24px; position:relative; overflow:hidden;
+}
+.room-header::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+.room-title { font-family:'Playfair Display',serif; font-size:1.6rem; font-weight:800; letter-spacing:-0.02em; margin-bottom:8px; }
+.room-desc-text { color:var(--muted); font-size:0.82rem; line-height:1.7; margin-bottom:16px; }
+.room-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.invite-box {
+  background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:14px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.invite-code-display {
+  font-family:'Playfair Display',serif; font-size:1.3rem; font-weight:800; letter-spacing:0.15em;
+  color:var(--accent); flex:1;
+}
+.invite-url { font-size:0.7rem; color:var(--muted); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.room-layout { display:grid; grid-template-columns:1fr 280px; gap:20px; }
+.section-head { font-family:'Playfair Display',serif; font-size:0.9rem; font-weight:700; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }
+.mini-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:8px; transition:border-color 0.2s; }
+.mini-card:hover { border-color:rgba(0,212,170,0.25); }
+[data-theme="light"] .mini-card:hover { border-color:rgba(9,105,218,0.25); }
+.mini-title { font-size:0.82rem; font-weight:500; margin-bottom:4px; }
+.mini-meta { font-size:0.68rem; color:var(--muted); }
+.member-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:8px; display:flex; align-items:center; gap:12px; }
+.member-details { flex:1; }
+.member-name-row { display:flex; align-items:center; gap:8px; margin-bottom:3px; }
+.member-bio-mini { font-size:0.7rem; color:var(--muted); }
+.back-link { display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:0.75rem; margin-bottom:18px; transition:color 0.2s; }
+.back-link:hover { color:var(--accent); }
+@media(max-width:900px) { .room-layout { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <a href="{{ url_for('rooms_list') }}" class="back-link">← All Rooms</a>
+
+  <!-- Room Header -->
+  <div class="room-header">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div style="flex:1">
+        <div class="room-title">
+          {{ room['name'] }}
+          {% if room['is_public'] %}<span class="badge badge-blue" style="font-size:0.6rem;vertical-align:middle">Public</span>{% endif %}
+        </div>
+        {% if room['description'] %}<div class="room-desc-text">{{ room['description'] }}</div>{% endif %}
+        <div class="room-actions">
+          <a href="{{ url_for('chat', room=room['id']) }}" class="btn btn-secondary btn-sm">💬 Room Chat</a>
+          <a href="{{ url_for('goals', room=room['id']) }}" class="btn btn-secondary btn-sm">🎯 Goals</a>
+          <a href="{{ url_for('snippets', room=room['id']) }}" class="btn btn-secondary btn-sm">💻 Snippets</a>
+          <a href="{{ url_for('challenges', room=room['id']) }}" class="btn btn-secondary btn-sm">⚔️ Challenges</a>
+          {% if room['my_role'] != 'owner' %}
+          <form method="POST" action="{{ url_for('leave_room', room_id=room['id']) }}" onsubmit="return confirm('Leave this room?')">
+            <button class="btn btn-danger btn-sm" type="submit">Leave Room</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% if room['my_role'] == 'owner' %}
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+        <div class="invite-box">
+          <div>
+            <div style="font-size:0.62rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Invite Code</div>
+            <div class="invite-code-display" id="inviteCode">{{ room['invite_code'] }}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn btn-secondary btn-sm" onclick="copyInvite()">Copy Code</button>
+            <button class="btn btn-secondary btn-sm" onclick="copyLink()">Copy Link</button>
+            <form method="POST" action="{{ url_for('regen_invite', room_id=room['id']) }}" onsubmit="return confirm('Generate new code? Old links will stop working.')">
+              <button class="btn btn-danger btn-sm" type="submit" style="width:100%">Regen</button>
+            </form>
+          </div>
+        </div>
+        <form method="POST" action="{{ url_for('delete_room', room_id=room['id']) }}" onsubmit="return confirm('Delete room and all its data?')">
+          <button class="btn btn-danger btn-sm" type="submit">Delete Room</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="invite-box">
+        <div>
+          <div style="font-size:0.62rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Invite Code</div>
+          <div class="invite-code-display">{{ room['invite_code'] }}</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="copyInvite()">Copy</button>
+      </div>
+      {% endif %}
+    </div>
+    <input type="hidden" id="inviteLinkInput" value="{{ invite_link }}">
+  </div>
+
+  <div class="room-layout">
+    <!-- Left: content previews -->
+    <div>
+      <!-- Recent Snippets -->
+      <div style="margin-bottom:24px">
+        <div class="section-head">
+          💻 Snippets
+          <a href="{{ url_for('snippets', room=room['id']) }}" class="btn btn-secondary btn-sm">View All</a>
+        </div>
+        {% if snippets %}
+          {% for s in snippets %}
+          <div class="mini-card">
+            <div class="mini-title"><a href="{{ url_for('view_snippet', sid=s['id']) }}" style="color:var(--text);text-decoration:none">{{ s['title'] }}</a></div>
+            <div class="mini-meta">{{ s['username'] }} · {{ s['language'] }} · {{ s['created_at'][:10] }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="font-size:0.78rem;color:var(--muted);padding:12px 0">No snippets yet. <a href="{{ url_for('snippets', room=room['id']) }}" style="color:var(--accent)">Add one →</a></div>
+        {% endif %}
+      </div>
+
+      <!-- Goals -->
+      <div style="margin-bottom:24px">
+        <div class="section-head">
+          🎯 Goals
+          <a href="{{ url_for('goals', room=room['id']) }}" class="btn btn-secondary btn-sm">View All</a>
+        </div>
+        {% if goals %}
+          {% for g in goals %}
+          <div class="mini-card">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+              <div class="mini-title">{{ g['title'] }}</div>
+              <span style="font-size:0.7rem;color:var(--accent)">{{ g['progress'] }}%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:{{ g['progress'] }}%"></div></div>
+            <div class="mini-meta" style="margin-top:5px">{{ g['username'] }} · {{ g['category'] }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="font-size:0.78rem;color:var(--muted);padding:12px 0">No goals yet. <a href="{{ url_for('goals', room=room['id']) }}" style="color:var(--accent)">Set one →</a></div>
+        {% endif %}
+      </div>
+
+      <!-- Challenges -->
+      <div>
+        <div class="section-head">
+          ⚔️ Challenges
+          <a href="{{ url_for('challenges', room=room['id']) }}" class="btn btn-secondary btn-sm">View All</a>
+        </div>
+        {% if challenges %}
+          {% for c in challenges %}
+          <div class="mini-card">
+            <div class="mini-title"><a href="{{ url_for('view_challenge', cid=c['id']) }}" style="color:var(--text);text-decoration:none">{{ c['title'] }}</a></div>
+            <div class="mini-meta">{{ c['difficulty'] }} · {{ c['sub_count'] }} submissions · {{ c['points'] }}pts</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="font-size:0.78rem;color:var(--muted);padding:12px 0">No challenges yet. <a href="{{ url_for('challenges', room=room['id']) }}" style="color:var(--accent)">Post one →</a></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right: Members -->
+    <div>
+      <div class="section-head">
+        👥 Members ({{ members|length }})
+        {% if room['my_role']=='owner' %}
+        <span style="font-size:0.65rem;color:var(--muted)">Owner controls</span>
+        {% endif %}
+      </div>
+      {% for m in members %}
+      <div class="member-card">
+        <div class="avatar" style="background:{{ m['avatar_color'] }};width:36px;height:36px;font-size:0.85rem">{{ m['username'][0].upper() }}</div>
+        <div class="member-details">
+          <div class="member-name-row">
+            <a href="{{ url_for('profile', username=m['username']) }}" style="font-size:0.82rem;color:var(--text);text-decoration:none;font-weight:500">{{ m['username'] }}</a>
+            {% if m['role']=='owner' %}<span class="badge badge-accent" style="font-size:0.58rem">owner</span>{% endif %}
+            {% if m['id'] == user['id'] %}<span style="font-size:0.6rem;color:var(--muted)">(you)</span>{% endif %}
+          </div>
+          {% if m['bio'] %}<div class="member-bio-mini">{{ m['bio'][:50] }}{% if m['bio']|length > 50 %}...{% endif %}</div>{% endif %}
+        </div>
+        {% if room['my_role']=='owner' and m['id'] != user['id'] %}
+        <form method="POST" action="{{ url_for('kick_member', room_id=room['id'], uid=m['id']) }}" onsubmit="return confirm('Remove {{ m['username'] }}?')">
+          <button class="btn btn-danger btn-sm" type="submit" title="Remove member">✕</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const inviteCode = document.getElementById('inviteCode')?.textContent?.trim() || '{{ room["invite_code"] }}';
+const inviteLink = document.getElementById('inviteLinkInput')?.value || '';
+
+function copyInvite() {
+  navigator.clipboard.writeText(inviteCode).then(() => showToast('Code copied!'));
+}
+function copyLink() {
+  navigator.clipboard.writeText(inviteLink).then(() => showToast('Link copied!'));
+}
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:var(--accent);color:#000;padding:10px 18px;border-radius:6px;font-size:0.78px;z-index:999;font-family:JetBrains Mono,monospace;font-size:0.78rem';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+</script>
+{% endblock %}
